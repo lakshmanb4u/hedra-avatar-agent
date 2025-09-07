@@ -1,3 +1,4 @@
+
 import logging
 import os
 
@@ -5,7 +6,7 @@ from dotenv import load_dotenv
 from PIL import Image
 
 from livekit.agents import Agent, AgentSession, JobContext, WorkerOptions, WorkerType, cli
-from livekit.plugins import hedra, openai
+from livekit.plugins import hedra, openai, deepgram, silero
 
 logger = logging.getLogger("hedra-avatar-example")
 logger.setLevel(logging.INFO)
@@ -14,9 +15,12 @@ load_dotenv()
 
 
 async def entrypoint(ctx: JobContext):
+    # Use standard LLM + TTS instead of Realtime API (more reliable)
     session = AgentSession(
-        llm=openai.realtime.RealtimeModel(voice="alloy"),
-        resume_false_interruption=False,
+        vad=silero.VAD.load(),
+        stt=deepgram.STT(model="nova-2"),
+        llm=openai.LLM(model="gpt-4o-mini"),
+        tts=openai.TTS(voice="alloy"),
     )
 
     # upload an avatar image or use an avatar id from hedra
@@ -25,7 +29,7 @@ async def entrypoint(ctx: JobContext):
     await hedra_avatar.start(session, room=ctx.room)
 
     await session.start(
-        agent=Agent(instructions="Talk to me!"),
+        agent=Agent(instructions="Talk to me! Keep your responses concise and engaging."),
         room=ctx.room,
     )
 
